@@ -945,25 +945,20 @@ void Network::processIncomingRawData(QByteArray data)
                 break;
             }
             Channel *channel = this->GetChannel(parser.GetParameters()[0]);
+            if (!channel)
+            {
+                emit this->Event_Broken(&parser, "Channel struct not in memory");
+                break;
+            }
             if (self_command)
             {
-                if (!channel)
-                {
-                    emit this->Event_Broken(&parser, "Channel struct not in memory");
-                }
-                else
-                {
-                    emit this->Event_SelfPart(&parser, channel);
-                    this->channels.removeOne(channel);
-                    emit this->Event_Part(&parser, channel);
-                    delete channel;
-                    break;
-                }
+                emit this->Event_SelfPart(&parser, channel);
+                this->channels.removeOne(channel);
+                emit this->Event_Part(&parser, channel);
+                delete channel;
+                break;
             }
-            else if (channel)
-            {
-                channel->RemoveUser(parser.GetSourceUserInfo()->GetNick());
-            }
+            channel->RemoveUser(parser.GetSourceUserInfo()->GetNick());
             emit this->Event_Part(&parser, channel);
         }   break;
         case IRC_NUMERIC_RAW_KICK:
@@ -1397,25 +1392,20 @@ void Network::processKick(Parser *parser)
     }
     bool self_command = parser->GetParameters()[1].toLower() == this->GetNick().toLower();
     Channel *channel = this->GetChannel(parser->GetParameters()[0]);
+    if (!channel)
+    {
+        emit this->Event_Broken(parser, "Channel struct not in memory");
+        return;
+    }
     if (self_command)
     {
-        if (!channel)
-        {
-            emit this->Event_Broken(parser, "Channel struct not in memory");
-        }
-        else
-        {
-            emit this->Event_SelfKick(parser, channel);
-            this->channels.removeOne(channel);
-            emit this->Event_Kick(parser, channel);
-            delete channel;
-            return;
-        }
+        emit this->Event_SelfKick(parser, channel);
+        this->channels.removeOne(channel);
+        emit this->Event_Kick(parser, channel);
+        delete channel;
+        return;
     }
-    else if (channel)
-    {
-        channel->RemoveUser(parser->GetParameters()[1]);
-    }
+    channel->RemoveUser(parser->GetParameters()[1]);
     emit this->Event_Kick(parser, channel);
 }
 
