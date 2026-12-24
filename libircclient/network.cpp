@@ -1831,6 +1831,9 @@ void Network::standardLogin()
     if (this->_loggedIn)
         return;
     this->_loggedIn = true;
+    // Server password must be sent before NICK and USER, colon is needed because it may contain spaces
+    if (!this->password.isEmpty())
+        this->TransferRaw("PASS :" + this->password);
     this->TransferRaw("USER " + this->localUser.GetIdent() + " 8 * :" + this->localUser.GetRealname());
     this->TransferRaw("NICK " + this->localUser.GetNick());
     this->lastPing = QDateTime::currentDateTime();
@@ -1909,7 +1912,7 @@ void Network::initialize()
     this->defaultQuit = "GrumpyChat libirc: https://github.com/grumpy-irc/libirc";
     this->channelPrefix = '#';
     this->autoRejoin = false;
-    this->identifyString = "PRIVMSG NickServ identify $nickname $password";
+    this->identifyString = "PRIVMSG NickServ :identify $nickname $password";
     this->alternateNickNumber = 0;
     this->server = new Server();
     this->ResolveOnSelfChanges = true;
