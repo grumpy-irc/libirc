@@ -79,8 +79,7 @@ void Network::Connect()
     if (this->IsConnected())
         return;
     this->deleteTimers();
-    this->scheduling = true;
-    this->_loggedIn = false;
+    this->resetConnection();
     //delete this->network_thread;
     delete this->socket;
 
@@ -1865,6 +1864,8 @@ void Network::process433(Parser *parser)
         emit this->Event_NickCollision(parser);
         return;
     }
+    if (this->nickBeforeConflict.isEmpty())
+        this->nickBeforeConflict = this->GetNick();
     // Try to get some alternative nick
     bool no_alternative = this->alternateNick.isEmpty();
     if (this->originalNick == this->alternateNick || this->GetNick() == this->alternateNick)
@@ -1884,6 +1885,7 @@ void Network::process433(Parser *parser)
         this->RequestNick(this->alternateNick);
         this->localUser.SetNick(this->alternateNick);
     }
+    this->nickAfterConflict = this->GetNick();
     emit this->Event_NickCollision(parser);
 }
 
@@ -1955,6 +1957,23 @@ void Network::freemm()
     this->mprFIFO.clear();
     this->hprFIFO.clear();
     this->mutex.unlock();
+}
+
+void Network::resetConnection()
+{
+    this->freemm();
+    this->scheduling = true;
+    this->_loggedIn = false;
+    this->loggedIn = false;
+    this->localUserMode = UMode();
+    this->localUser.IsAway = false;
+    // Try to get the wanted nick again, unless user changed it in the meantime
+    if (!this->nickBeforeConflict.isEmpty() && this->GetNick() == this->nickAfterConflict)
+        this->localUser.SetNick(this->nickBeforeConflict);
+    this->nickBeforeConflict.clear();
+    this->nickAfterConflict.clear();
+    this->originalNick.clear();
+    this->alternateNickNumber = 0;
 }
 
 void Network::resetCap()
@@ -2038,11 +2057,9 @@ void Network::scheduleDelivery(const QByteArray &data, libircclient::Priority pr
 
 void Network::autoJoin()
 {
-    while(!this->channelsToJoin.isEmpty())
-    {
-        this->RequestJoin(this->channelsToJoin.at(0), Priority_Low);
-        this->channelsToJoin.removeAt(0);
-    }
+    // Keep the list, it's needed again after reconnect
+    foreach (const QString &channel, this->channelsToJoin)
+        this->RequestJoin(channel, Priority_Low);
 }
 
 void Network::OnSend()

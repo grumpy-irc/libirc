@@ -368,6 +368,8 @@ namespace libircclient
             void initialize();
             void freemm();
             void resetCap();
+            //! Forget everything that was only valid for previous connection
+            void resetConnection();
             void processAutoCap();
             void pseudoSleep(unsigned int msec);
             QByteArray getDataToSend();
@@ -410,6 +412,10 @@ namespace libircclient
             //! https://tools.ietf.org/html/draft-hardy-irc-isupport-00#section-4.18
             QList<char> STATUSMSG_Modes;
             QString originalNick;
+            //! Nick that was used before it was replaced because of a conflict during login
+            QString nickBeforeConflict;
+            //! Nick that was picked automatically because of a conflict during login
+            QString nickAfterConflict;
             UMode localUserMode;
             QString alternateNick;
             int alternateNickNumber;
@@ -423,7 +429,7 @@ namespace libircclient
             QDateTime lastPing;
             QTimer *timerPingTimeout;
             QTimer *timerPingSend;
-            //! List of channels to join after connection to network
+            //! Channels from server URL, these are joined after every login
             QList<QString> channelsToJoin;
             long long lastPingResponseTimeInMs = 0;
     };
