@@ -14,6 +14,7 @@ class ParserTest : public QObject
         void testCasePrivmsg();
         void testCasePingWithoutPrefix();
         void testCaseIrcv3ServerTime();
+        void testCaseIrcv3ServerTimeZone();
         void testCaseIrcv3MultipleTags();
         void testCaseIrcv3EscapedTagValues();
         void testCaseIrcv3InvalidTagOnlyLine();
@@ -64,6 +65,28 @@ void ParserTest::testCaseIrcv3ServerTime()
     QCOMPARE(parser.GetTimestamp().time().minute(), 40);
     QCOMPARE(parser.GetTimestamp().time().second(), 51);
     QCOMPARE(parser.GetTimestamp().time().msec(), 620);
+}
+
+void ParserTest::testCaseIrcv3ServerTimeZone()
+{
+    const QDateTime expected(QDate(2011, 10, 19), QTime(16, 40, 51), Qt::UTC);
+
+    // Server time is in UTC, no matter what is the local time zone
+    foreach (const QString &time, QStringList() << "2011-10-19T16:40:51.000Z" << "2011-10-19T16:40:51Z"
+                                                << "2011-10-19T16:40:51.000" << "2011-10-19T18:40:51.000+02:00")
+    {
+        libircclient::Parser parser("@msgid=abc;time=" + time + " :nick!u@h PRIVMSG #grumpy :test");
+        QVERIFY2(parser.HasServerTime(), qPrintable(time));
+        QVERIFY2(parser.GetTimestamp() == expected, qPrintable(time));
+    }
+
+    // Messages without a valid time get the current one
+    foreach (const QString &prefix, QStringList() << "" << "@msgid=abc " << "@time=nonsense " << "@time= ")
+    {
+        libircclient::Parser parser(prefix + ":nick!u@h PRIVMSG #grumpy :test");
+        QVERIFY2(!parser.HasServerTime(), qPrintable(prefix));
+        QVERIFY2(qAbs(parser.GetTimestamp().secsTo(QDateTime::currentDateTime())) < 60, qPrintable(prefix));
+    }
 }
 
 void ParserTest::testCaseIrcv3MultipleTags()

@@ -41,7 +41,10 @@ namespace libircclient
             QString GetOriginalRaw();
             QString GetText();
             QList<QString> GetParameters();
+            //! Returns time (in UTC) provided by server if there was some, otherwise the time when message was received (local time)
             QDateTime GetTimestamp();
+            //! Returns true if server provided a valid time of this message (IRCv3 server-time)
+            bool HasServerTime();
             QHash<QString, QString> GetTags();
             QString GetTag(const QString &tag);
 
@@ -60,6 +63,7 @@ namespace libircclient
             QString command;
             QString parameterLine;
             QDateTime timestamp;
+            bool has_server_time = false;
 
     };
 }

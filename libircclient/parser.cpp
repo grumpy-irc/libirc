@@ -63,8 +63,9 @@ static QDateTime parseServerTime(const QString &time_string)
     QDateTime timestamp = QDateTime::fromString(time_string, Qt::ISODateWithMs);
     if (!timestamp.isValid())
         timestamp = QDateTime::fromString(time_string, Qt::ISODate);
-    if (!timestamp.isValid())
-        timestamp = QDateTime::fromString(time_string, "yyyy-MM-ddTHH:mm:ss.zzzZ");
+    // Time is always in UTC, even if the server didn't include the time zone
+    if (timestamp.timeSpec() == Qt::LocalTime)
+        timestamp.setTimeSpec(Qt::UTC);
     return timestamp;
 }
 
@@ -85,6 +86,7 @@ Parser::Parser(QString incoming_text)
         this->parseTags(tag_string);
         if (this->tags.contains("time"))
             this->timestamp = parseServerTime(this->tags["time"]);
+        this->has_server_time = this->timestamp.isValid();
     }
     // the incoming text must be prefixed with colon, otherwise it's not from a server and we don't relay client messages
     if (!incoming_text.startsWith(":"))
@@ -252,6 +254,11 @@ QList<QString> Parser::GetParameters()
 QDateTime Parser::GetTimestamp()
 {
     return this->timestamp;
+}
+
+bool Parser::HasServerTime()
+{
+    return this->has_server_time;
 }
 
 QHash<QString, QString> Parser::GetTags()
