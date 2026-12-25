@@ -50,8 +50,7 @@ namespace libircclient
         EncodingDefault = 0,
         EncodingASCII = 1,
         EncodingUTF8 = 2,
-        EncodingUTF16 = 3,
-        //EncodingUTF32 = 4,
+        // 3 and 4 were UTF-16 and UTF-32, these can't be used in IRC, because it requires an encoding compatible with ASCII
         EncodingLatin = 5
     };
 
@@ -96,6 +95,12 @@ namespace libircclient
             virtual Channel *GetChannel(QString channel_name);
             virtual QList<Channel *> GetChannels();
             virtual Encoding GetEncoding();
+            //! Convert a stored value to encoding, unknown and no longer supported values are converted to EncodingDefault
+            static Encoding EncodingFromInt(int value);
+            //! Convert text to raw data using the encoding of this network
+            QByteArray EncodeText(const QString &text) const;
+            //! Convert raw data to text using the encoding of this network
+            QString DecodeText(const QByteArray &data) const;
             virtual void SetPassword(const QString &Password);
             virtual void RequestJoin(const QString &name, Priority priority = Priority_Normal);
             virtual void TransferRaw(QString raw, Priority priority = Priority_Normal);

@@ -23,7 +23,6 @@
 #include "../libirc/error_code.h"
 #include <algorithm> // Add this include for std::sort
 #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-#include <QStringDecoder>
 #define fromTime_t fromSecsSinceEpoch
 #endif
 
@@ -222,7 +221,7 @@ void Network::TransferRaw(QString raw, libircclient::Priority priority)
     // Remove garbage for security reasons
     raw.replace("\r", "").replace("\n", "");
 
-    QByteArray data = QString(raw + "\n").toUtf8();
+    QByteArray data = this->EncodeText(raw + "\n");
     emit this->Event_RawOutgoing(data);
     if (this->scheduling)
     {
@@ -708,7 +707,7 @@ void Network::LoadHash(const QHash<QString, QVariant> &hash)
     if (hash.contains("localUser"))
         this->localUser = User(hash["localUser"].toHash());
     if (hash.contains("encoding"))
-        this->encoding = static_cast<Encoding> (hash["encoding"].toInt());
+        this->encoding = EncodingFromInt(hash["encoding"].toInt());
     UNSERIALIZE_STRINGLIST(_capabilitiesSubscribed);
     UNSERIALIZE_STRINGLIST(_capabilitiesRequested);
     UNSERIALIZE_STRINGLIST(_capabilitiesSupported);
@@ -792,6 +791,55 @@ Encoding Network::GetEncoding()
     return this->encoding;
 }
 
+Encoding Network::EncodingFromInt(int value)
+{
+    switch (value)
+    {
+        case EncodingASCII:
+        case EncodingUTF8:
+        case EncodingLatin:
+            return static_cast<Encoding> (value);
+    }
+    return EncodingDefault;
+}
+
+QByteArray Network::EncodeText(const QString &text) const
+{
+    switch (this->encoding)
+    {
+        case EncodingASCII:
+        case EncodingLatin:
+            // Same as in DecodeText, characters that don't exist in this encoding are replaced with ?
+            return text.toLatin1();
+        case EncodingDefault:
+        case EncodingUTF8:
+            break;
+    }
+    return text.toUtf8();
+}
+
+QString Network::DecodeText(const QByteArray &data) const
+{
+    QString text;
+    switch (this->encoding)
+    {
+        case EncodingDefault:
+            text = QString(data);
+            break;
+        case EncodingASCII:
+        case EncodingLatin:
+            text = QString::fromLatin1(data.data());
+            break;
+        case EncodingUTF8:
+            text = QString::fromUtf8(data.data());
+            break;
+        default:
+            text = QString(data);
+            break;
+    }
+    return text;
+}
+
 QList<char> Network::GetCUModes()
 {
     return this->CUModes;
@@ -854,35 +902,8 @@ void Network::OnConnected()
 void Network::processIncomingRawData(QByteArray data)
 {
     this->lastPing = QDateTime::currentDateTime();
-    QString l;
-    switch (this->encoding)
-    {
-        case EncodingDefault:
-            l = QString(data);
-            break;
-        case EncodingASCII:
-        case EncodingLatin:
-            l = QString::fromLatin1(data.data());
-            break;
-        case EncodingUTF8:
-            l = QString::fromUtf8(data.data());
-            break;
-        case EncodingUTF16:
-        {
-            #if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
-            QStringDecoder decoder(QStringDecoder::Encoding::Utf16);
-            l = decoder.decode(data);
-            #else
-            l = QTextCodec::codecForName("UTF-16")->toUnicode(data);
-            #endif
-        }
-            break;
-        default:
-            l = QString(data);
-            break;
-    }
     // let's try to parse this IRC command
-    Parser parser(l);
+    Parser parser(this->DecodeText(data));
     if (!parser.IsValid())
     {
         emit this->Event_Invalid(data);

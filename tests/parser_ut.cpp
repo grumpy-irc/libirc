@@ -1,6 +1,7 @@
 #include <QtTest>
 #include <QFile>
 #include <QSet>
+#include "../libircclient/network.h"
 #include "../libircclient/parser.h"
 #include "../libirc/irc_numerics.h"
 #include "../libirc/mode.h"
@@ -21,6 +22,7 @@ class ParserTest : public QObject
         void testCaseServerCommunicationFixture();
         void testCaseServerAddressPreservesCaseSensitiveParts();
         void testCaseModeParameters();
+        void testCaseEncoding();
 };
 
 void ParserTest::testCasePrivmsg()
@@ -332,6 +334,35 @@ void ParserTest::testCaseModeParameters()
     QCOMPARE(modesToString("+kn-k+b", QStringList() << "key" << "key" << "*!*@host"), QString("+k=key +n= -k=key +b=*!*@host"));
     // Nothing is made up when the parameter is missing
     QCOMPARE(modesToString("+ol", QStringList() << "nick"), QString("+o=nick"));
+}
+
+void ParserTest::testCaseEncoding()
+{
+    libirc::ServerAddress address("irc.example.net", false, 6667, "nick");
+    const QString text = QString::fromUtf8("caf\xc3\xa9 \xe2\x82\xac");
+
+    foreach (libircclient::Encoding encoding, QList<libircclient::Encoding>() << libircclient::EncodingDefault << libircclient::EncodingUTF8)
+    {
+        libircclient::Network network(address, "test", encoding);
+        QCOMPARE(network.EncodeText(text), text.toUtf8());
+        QCOMPARE(network.DecodeText(network.EncodeText(text)), text);
+    }
+    foreach (libircclient::Encoding encoding, QList<libircclient::Encoding>() << libircclient::EncodingASCII << libircclient::EncodingLatin)
+    {
+        libircclient::Network network(address, "test", encoding);
+        QCOMPARE(network.EncodeText(text), QByteArray("caf\xe9 ?"));
+        QCOMPARE(network.DecodeText(network.EncodeText(text)), text.left(5) + "?");
+    }
+    // Stored values, 3 was UTF-16, which can't be used in IRC protocol
+    foreach (int value, QList<int>() << 0 << 1 << 2 << 5)
+        QCOMPARE(static_cast<int>(libircclient::Network::EncodingFromInt(value)), value);
+    foreach (int value, QList<int>() << -1 << 3 << 4 << 6)
+        QCOMPARE(libircclient::Network::EncodingFromInt(value), libircclient::EncodingDefault);
+    libircclient::Network original(address, "test");
+    QHash<QString, QVariant> hash = original.ToHash();
+    hash["encoding"] = 3;
+    libircclient::Network loaded(hash);
+    QCOMPARE(loaded.GetEncoding(), libircclient::EncodingDefault);
 }
 
 QTEST_APPLESS_MAIN(ParserTest)
