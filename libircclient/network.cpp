@@ -1511,7 +1511,7 @@ void Network::processMode(Parser *parser)
         channel->SetMode(new_mode.ToString());
         emit this->Event_ChannelModeChanged(parser, channel);
         // now that we updated the static mode, we need to update all respective bans, users and similar stuff
-        QList<libirc::SingleMode> modes = libirc::SingleMode::ToModeList(mode, parameters, parameter_modes);
+        QList<libirc::SingleMode> modes = libirc::SingleMode::ToModeList(mode, parameters, parameter_modes, this->CCModes);
         foreach (libirc::SingleMode sm, modes)
         {
             if (this->CUModes.contains(sm.Get()))

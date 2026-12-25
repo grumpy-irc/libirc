@@ -3,6 +3,7 @@
 #include <QSet>
 #include "../libircclient/parser.h"
 #include "../libirc/irc_numerics.h"
+#include "../libirc/mode.h"
 #include "../libirc/serveraddress.h"
 
 class ParserTest : public QObject
@@ -18,6 +19,7 @@ class ParserTest : public QObject
         void testCaseIrcv3InvalidTagOnlyLine();
         void testCaseServerCommunicationFixture();
         void testCaseServerAddressPreservesCaseSensitiveParts();
+        void testCaseModeParameters();
 };
 
 void ParserTest::testCasePrivmsg()
@@ -283,6 +285,30 @@ void ParserTest::testCaseServerAddressPreservesCaseSensitiveParts()
     QCOMPARE(address.GetIdent(), QString("CaseIdent"));
     QCOMPARE(address.GetPassword(), QString("CasePASS"));
     QCOMPARE(address.GetSuffix(), QString("#MixedCase,ChanKey"));
+}
+
+static QString modesToString(const QString &mode, const QStringList &parameters)
+{
+    // CHANMODES=beI,kfL,lj,... PREFIX=(ov)@+
+    const QList<char> always = QList<char>() << 'o' << 'v' << 'b' << 'k';
+    const QList<char> when_set = QList<char>() << 'l' << 'j';
+    QStringList result;
+    foreach (libirc::SingleMode sm, libirc::SingleMode::ToModeList(mode, parameters, always, when_set))
+        result << QString(sm.IsIncluding() ? "+" : "-") + QChar(sm.Get()) + "=" + sm.Parameter;
+    return result.join(" ");
+}
+
+void ParserTest::testCaseModeParameters()
+{
+    // Type C modes have a parameter only when they are being set
+    QCOMPARE(modesToString("+lo", QStringList() << "50" << "nick"), QString("+l=50 +o=nick"));
+    QCOMPARE(modesToString("-l+o", QStringList() << "nick"), QString("-l= +o=nick"));
+    QCOMPARE(modesToString("-lo", QStringList() << "nick"), QString("-l= -o=nick"));
+    QCOMPARE(modesToString("+jl-l+v", QStringList() << "5:10" << "50" << "nick"), QString("+j=5:10 +l=50 -l= +v=nick"));
+    // Other modes have it always or never
+    QCOMPARE(modesToString("+kn-k+b", QStringList() << "key" << "key" << "*!*@host"), QString("+k=key +n= -k=key +b=*!*@host"));
+    // Nothing is made up when the parameter is missing
+    QCOMPARE(modesToString("+ol", QStringList() << "nick"), QString("+o=nick"));
 }
 
 QTEST_APPLESS_MAIN(ParserTest)

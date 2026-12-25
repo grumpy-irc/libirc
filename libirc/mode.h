@@ -23,7 +23,15 @@ namespace libirc
     class LIBIRCSHARED_EXPORT SingleMode : public SerializableItem
     {
         public:
-            static QList<SingleMode> ToModeList(const QString &mode_string, QList<QString> parameters, const QList<char> &parameter_modes);
+            /*!
+             * \brief ToModeList Split a mode string to separate modes and assign parameters to them
+             * \param mode_string String that represent some IRC mode (like +lo-v)
+             * \param parameters Parameters that follow the mode string
+             * \param parameter_modes Modes that always have a parameter
+             * \param set_parameter_modes Modes that have a parameter only when they are being set (type C in CHANMODES)
+             */
+            static QList<SingleMode> ToModeList(const QString &mode_string, QList<QString> parameters, const QList<char> &parameter_modes,
+                                                const QList<char> &set_parameter_modes = QList<char>());
 
             SingleMode(QString mode);
             SingleMode(const QHash<QString, QVariant> &hash);

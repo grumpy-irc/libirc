@@ -15,7 +15,8 @@
 
 using namespace libirc;
 
-QList<SingleMode> SingleMode::ToModeList(const QString &mode_string, QList<QString> parameters, const QList<char> &parameter_modes)
+QList<SingleMode> SingleMode::ToModeList(const QString &mode_string, QList<QString> parameters, const QList<char> &parameter_modes,
+                                         const QList<char> &set_parameter_modes)
 {
     QList<SingleMode> modes;
     int position = 0;
@@ -27,7 +28,7 @@ QList<SingleMode> SingleMode::ToModeList(const QString &mode_string, QList<QStri
         {
             prefix = sx;
         }
-        else if (parameter_modes.contains(sx))
+        else if (parameter_modes.contains(sx) || (prefix == MODE_INCLUDE && set_parameter_modes.contains(sx)))
         {
             if (parameters.isEmpty())
             {
