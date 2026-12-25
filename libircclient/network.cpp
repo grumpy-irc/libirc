@@ -104,7 +104,6 @@ void Network::Connect()
         this->socket->connectToHost(this->hostname, this->port);
     } else
     {
-        ((QSslSocket*)this->socket)->ignoreSslErrors();
         connect(((QSslSocket*)this->socket), SIGNAL(sslErrors(QList<QSslError>)), this, SLOT(OnSslHandshakeFailure(QList<QSslError>)));
         connect(((QSslSocket*)this->socket), SIGNAL(encrypted()), this, SLOT(OnConnected()));
         ((QSslSocket*)this->socket)->connectToHostEncrypted(this->hostname, this->port);
@@ -364,6 +363,14 @@ QList<QString> Network::GetSubscribedCaps()
 QString Network::GetServerAddress()
 {
     return this->hostname;
+}
+
+QSslCertificate Network::GetPeerCertificate() const
+{
+    QSslSocket *ssl_socket = qobject_cast<QSslSocket*>(this->socket);
+    if (!ssl_socket)
+        return QSslCertificate();
+    return ssl_socket->peerCertificate();
 }
 
 QString Network::GetHelpForMode(char mode, QString missing)
@@ -750,12 +757,15 @@ QHash<QString, QVariant> Network::ToHash()
 // This is a slot so don't change the signature to const QList<QSslError> &errors
 void Network::OnSslHandshakeFailure(QList<QSslError> errors)
 {
-    bool temp = false;
-    emit this->Event_SSLFailure(errors, &temp);
-    if (!temp)
+    bool fail = true;
+    emit this->Event_SSLFailure(errors, &fail);
+    // Handler could close the connection
+    if (!this->socket)
+        return;
+    if (!fail)
         ((QSslSocket*)this->socket)->ignoreSslErrors();
     else
-        this->closeError("Requested by hook", EHANDSHAKE);
+        this->closeError("SSL certificate verification failed", EHANDSHAKE);
 }
 
 Channel *Network::GetChannel(QString channel_name)

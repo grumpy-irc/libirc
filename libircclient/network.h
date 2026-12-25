@@ -20,6 +20,7 @@
 #include <QList>
 #include <QString>
 #include <QDateTime>
+#include <QSslCertificate>
 #include <QSslSocket>
 #include <QThread>
 #include <QAbstractSocket>
@@ -87,6 +88,8 @@ namespace libircclient
             unsigned int    GetPort();
             virtual QString GetIdent();
             virtual QString GetServerAddress();
+            //! Certificate of server, null if this is not an SSL connection or if handshake didn't start yet
+            QSslCertificate GetPeerCertificate() const;
             virtual User    *GetLocalUserInfo();
             virtual void    SetHelpForMode(char mode, const QString &message);
             virtual QString GetHelpForMode(char mode, QString missing);
@@ -197,6 +200,8 @@ namespace libircclient
             void Event_ConnectionFailure(QAbstractSocket::SocketError reason);
             void Event_ConnectionError(QString error, int code);
             void Event_Parse(libircclient::Parser *parser);
+            //! Certificate of server didn't pass the verification, connection is closed unless some handler sets fail to false.
+            //! Handlers must be connected directly (not queued), certificate can be obtained with GetPeerCertificate()
             void Event_SSLFailure(QList<QSslError> error_l, bool *fail);
             //! Server gave us some unknown command
             void Event_Unknown(libircclient::Parser *parser);
