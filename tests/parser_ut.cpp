@@ -1,6 +1,7 @@
 #include <QtTest>
 #include <QFile>
 #include <QSet>
+#include "../libircclient/channel.h"
 #include "../libircclient/network.h"
 #include "../libircclient/parser.h"
 #include "../libirc/irc_numerics.h"
@@ -23,6 +24,7 @@ class ParserTest : public QObject
         void testCaseServerAddressPreservesCaseSensitiveParts();
         void testCaseModeParameters();
         void testCaseEncoding();
+        void testCaseNamesKeepUserDetails();
 };
 
 void ParserTest::testCasePrivmsg()
@@ -363,6 +365,42 @@ void ParserTest::testCaseEncoding()
     hash["encoding"] = 3;
     libircclient::Network loaded(hash);
     QCOMPARE(loaded.GetEncoding(), libircclient::EncodingDefault);
+}
+
+class OfflineNetwork : public libircclient::Network
+{
+    public:
+        OfflineNetwork(libirc::ServerAddress &server) : libircclient::Network(server, "test") {}
+        // Process a line as if it was received from server
+        void Receive(const QByteArray &line) { this->OnReceive(line); }
+};
+
+void ParserTest::testCaseNamesKeepUserDetails()
+{
+    libirc::ServerAddress address("irc.example.net", false, 6667, "me");
+    OfflineNetwork network(address);
+
+    network.Receive(":me!u@h JOIN #grumpy");
+    network.Receive(":srv 353 me = #grumpy :me @alice bob");
+    network.Receive(":srv 352 me #grumpy ident host.example.org srv.example.org alice G@ :1 Alice Doe");
+    network.Receive(":srv 353 me = #grumpy :me +Alice @bob carol");
+
+    libircclient::Channel *channel = network.GetChannel("#grumpy");
+    QVERIFY(channel != nullptr);
+    QCOMPARE(channel->GetUserCount(), 4);
+    libircclient::User *alice = channel->GetUser("alice");
+    QVERIFY(alice != nullptr);
+    // Details from WHO are kept
+    QCOMPARE(alice->GetIdent(), QString("ident"));
+    QCOMPARE(alice->GetHost(), QString("host.example.org"));
+    QCOMPARE(alice->GetRealname(), QString("Alice Doe"));
+    QCOMPARE(alice->ServerName, QString("srv.example.org"));
+    QVERIFY(alice->IsAway);
+    // Modes are updated
+    QCOMPARE(alice->GetPrefixedNick(), QString("+alice"));
+    QCOMPARE(alice->GetHighestCUMode(), 'v');
+    QCOMPARE(channel->GetUser("bob")->GetPrefixedNick(), QString("@bob"));
+    QVERIFY(channel->GetUser("carol") != nullptr);
 }
 
 QTEST_APPLESS_MAIN(ParserTest)

@@ -1228,6 +1228,14 @@ void Network::processNamrpl(Parser *parser)
             user = user.mid(1);
             cumode = this->StartsWithCUPrefix(user);
         }
+        User *known_user = channel->GetUser(user);
+        if (known_user)
+        {
+            // This reply contains only nick and modes, keep everything else we know about this user
+            known_user->CUModes = cumodes;
+            known_user->ChannelPrefixes = prefixes;
+            continue;
+        }
         User ux;
         ux.SetNick(user);
         ux.CUModes = cumodes;
