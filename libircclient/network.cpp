@@ -90,7 +90,7 @@ void Network::Connect()
     else
         this->socket = new QSslSocket();
 
-#ifdef QT6_BUILD
+#if QT_VERSION >= QT_VERSION_CHECK(5, 15, 0)
     connect(this->socket, SIGNAL(errorOccurred(QAbstractSocket::SocketError)), this, SLOT(OnError(QAbstractSocket::SocketError)));
 #else
     connect(this->socket, SIGNAL(error(QAbstractSocket::SocketError)), this, SLOT(OnError(QAbstractSocket::SocketError)));
@@ -459,6 +459,8 @@ void Network::closeError(const QString &error, int code)
         return;
     QTcpSocket *temp = this->socket;
     this->socket = nullptr;
+    // Late signals of this socket must not close a connection that was opened in the meantime
+    temp->disconnect(this);
     temp->close();
     temp->deleteLater();
     this->deleteTimers();
