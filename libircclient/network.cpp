@@ -709,7 +709,10 @@ void Network::LoadHash(const QHash<QString, QVariant> &hash)
     UNSERIALIZE_STRING(password);
     UNSERIALIZE_STRING(alternateNick);
     if (hash.contains("server"))
+    {
+        delete this->server;
         this->server = new Server(hash["server"].toHash());
+    }
     if (hash.contains("users"))
     {
         foreach (QVariant user, hash["users"].toList())

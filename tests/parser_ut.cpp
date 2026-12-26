@@ -32,6 +32,7 @@ class ParserTest : public QObject
         void testCaseUnknownUserModes();
         void testCaseNickConfirmedByServer();
         void testCaseChannelMaskLists();
+        void testCaseUserCopy();
 };
 
 void ParserTest::testCasePrivmsg()
@@ -548,6 +549,34 @@ void ParserTest::testCaseChannelMaskLists()
     network.Receive(":srv 367 me #grumpy *!*@short op");
     network.Receive(":srv 346 me #grumpy");
     QCOMPARE(events, QStringList() << "I #grumpy *!*@short  -" << "item I" << "b #grumpy *!*@short op -" << "item b" << "broken Invalid PMODE");
+}
+
+void ParserTest::testCaseUserCopy()
+{
+    libircclient::User user("nick!ident@host");
+    user.SetRealname("Real Name");
+    user.IsAway = true;
+    user.AwayMs = "lunch";
+    user.ServerName = "srv.example.org";
+    user.Hops = 2;
+    user.CUModes << 'o';
+    user.ChannelPrefixes << '@';
+
+    libircclient::Channel channel("#grumpy", nullptr);
+    channel.InsertUser(new libircclient::User(&user));
+    // Copy of a channel makes a copy of its users as well
+    libircclient::Channel copy(&channel);
+    libircclient::User *result = copy.GetUser("nick");
+    QVERIFY(result != nullptr);
+    QVERIFY(result != channel.GetUser("nick"));
+    QCOMPARE(result->ToString(), user.ToString());
+    QCOMPARE(result->GetRealname(), QString("Real Name"));
+    QCOMPARE(result->IsAway, true);
+    QCOMPARE(result->AwayMs, QString("lunch"));
+    QCOMPARE(result->ServerName, QString("srv.example.org"));
+    QCOMPARE(result->Hops, 2);
+    QCOMPARE(result->CUModes, QList<char>() << 'o');
+    QCOMPARE(result->ChannelPrefixes, QList<char>() << '@');
 }
 
 QTEST_APPLESS_MAIN(ParserTest)

@@ -36,6 +36,8 @@ User::User(const QString &user) : libirc::User(user)
 User::User(User *user) : libirc::User(user)
 {
     this->IsAway = user->IsAway;
+    this->AwayMs = user->AwayMs;
+    this->ServerName = user->ServerName;
     this->Hops = user->Hops;
     this->ChannelPrefixes = user->ChannelPrefixes;
     this->CUModes = user->CUModes;
