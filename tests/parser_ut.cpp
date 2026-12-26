@@ -28,6 +28,7 @@ class ParserTest : public QObject
         void testCaseEncoding();
         void testCaseNamesKeepUserDetails();
         void testCaseNetworkSerialization();
+        void testCaseChannelTypes();
 };
 
 void ParserTest::testCasePrivmsg()
@@ -426,6 +427,41 @@ void ParserTest::testCaseNetworkSerialization()
         QCOMPARE(loaded.IsSSL(), ssl);
         QCOMPARE(loaded.GetPort(), 6697u);
     }
+}
+
+void ParserTest::testCaseChannelTypes()
+{
+    libirc::ServerAddress address("irc.example.net", false, 6667, "me");
+    OfflineNetwork network(address);
+
+    // Default
+    QVERIFY(network.IsChannel("#grumpy"));
+    QVERIFY(network.IsChannel("&grumpy"));
+    QVERIFY(!network.IsChannel("+grumpy"));
+    QVERIFY(!network.IsChannel("grumpy"));
+    QVERIFY(!network.IsChannel(""));
+
+    network.Receive(":srv 005 me CHANTYPES=#+! PREFIX=(ov)@+ :are supported by this server");
+    QVERIFY(network.IsChannel("+grumpy"));
+    QVERIFY(network.IsChannel("!ABCDEgrumpy"));
+    QVERIFY(!network.IsChannel("&grumpy"));
+
+    // Everything has to work in these channels
+    network.Receive(":me!u@h JOIN +grumpy");
+    network.Receive(":srv 353 me = +grumpy :me bob");
+    network.Receive(":srv 352 me +grumpy ident host.example.org srv.example.org bob H :0 Bob");
+    network.Receive(":bob!ident@host.example.org MODE +grumpy +o bob");
+    libircclient::Channel *channel = network.GetChannel("+grumpy");
+    QVERIFY(channel != nullptr);
+    QCOMPARE(channel->GetUser("bob")->GetHost(), QString("host.example.org"));
+    QCOMPARE(channel->GetUser("bob")->GetPrefixedNick(), QString("@bob"));
+
+    libircclient::Network loaded(network.ToHash());
+    QCOMPARE(loaded.GetChannelPrefixes(), QList<char>() << '#' << '+' << '!');
+
+    // Networks without channels
+    network.Receive(":srv 005 me CHANTYPES= :are supported by this server");
+    QVERIFY(!network.IsChannel("#grumpy"));
 }
 
 QTEST_APPLESS_MAIN(ParserTest)

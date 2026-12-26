@@ -166,6 +166,10 @@ namespace libircclient
              */
             virtual int PositionOfUCPrefix(char prefix);
             virtual void SetChannelUserPrefixes(const QList<char> &data);
+            virtual void SetChannelPrefixes(const QList<char> &data);
+            virtual QList<char> GetChannelPrefixes();
+            //! Returns true if this is a name of channel on this network, no matter if we are in it
+            bool IsChannel(const QString &name) const;
             virtual void SetCModes(const QList<char> &data);
             virtual QList<char> GetChannelUserPrefixes();
             virtual bool HasCap(const QString &cap);
@@ -425,7 +429,8 @@ namespace libircclient
             QString alternateNick;
             int alternateNickNumber;
             QString awayMessage;
-            char channelPrefix;
+            //! List of symbols that channel names can start with
+            QList<char> channelPrefixes;
             Server *server;
             QList<User*> users;
             Encoding encoding = EncodingDefault;

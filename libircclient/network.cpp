@@ -51,7 +51,7 @@ Network::Network(libirc::ServerAddress &server, const QString &name, const Encod
         QList<QString> channels_join = server.GetSuffix().split(",");
         foreach (QString channel, channels_join)
         {
-            if (!channel.startsWith("#"))
+            if (!this->IsChannel(channel))
                 channel = "#" + channel;
             if (!channel.contains(" ") && !this->channelsToJoin.contains(channel))
                 this->channelsToJoin.append(channel);
@@ -549,6 +549,21 @@ void Network::SetChannelUserPrefixes(const QList<char> &data)
     this->channelUserPrefixes = data;
 }
 
+void Network::SetChannelPrefixes(const QList<char> &data)
+{
+    this->channelPrefixes = data;
+}
+
+QList<char> Network::GetChannelPrefixes()
+{
+    return this->channelPrefixes;
+}
+
+bool Network::IsChannel(const QString &name) const
+{
+    return !name.isEmpty() && this->channelPrefixes.contains(name[0].toLatin1());
+}
+
 void Network::SetCModes(const QList<char> &data)
 {
     this->CModes = data;
@@ -689,6 +704,7 @@ void Network::LoadHash(const QHash<QString, QVariant> &hash)
     UNSERIALIZE_CHARLIST(STATUSMSG_Modes);
     UNSERIALIZE_BOOL(_enableCap);
     UNSERIALIZE_CHARLIST(channelUserPrefixes);
+    UNSERIALIZE_CHARLIST(channelPrefixes);
     UNSERIALIZE_STRING(password);
     UNSERIALIZE_STRING(alternateNick);
     if (hash.contains("server"))
@@ -741,7 +757,7 @@ QHash<QString, QVariant> Network::ToHash()
     hash.insert("channelUserPrefixes", serializeList(this->channelUserPrefixes));
     hash.insert("CRModes", serializeList(this->CRModes));
     hash.insert("localUserMode", this->localUserMode.ToHash());
-    SERIALIZE(channelPrefix);
+    hash.insert("channelPrefixes", serializeList(this->channelPrefixes));
     hash.insert("server", this->server->ToHash());
     hash.insert("localUser", this->localUser.ToHash());
     SERIALIZE(lastPing);
@@ -1291,6 +1307,9 @@ void Network::processInfo(Parser *parser)
         } else if (info.startsWith("STATUSMSG="))
         {
             this->STATUSMSG_Modes = CLFromStr(info.mid(10));
+        } else if (info.startsWith("CHANTYPES="))
+        {
+            this->channelPrefixes = CLFromStr(info.mid(10));
         } else if (info.startsWith("CHANMODES="))
         {
             QString input = info.mid(10);
@@ -1319,7 +1338,7 @@ void Network::processWho(Parser *parser)
     User *user = nullptr;
     if (parameters.count() < 7)
         goto finish;
-    if (!parameters[1].startsWith(this->channelPrefix))
+    if (!this->IsChannel(parameters[1]))
         goto finish;
 
     // Find a channel related to this message and update the user details
@@ -1515,7 +1534,7 @@ void Network::processMode(Parser *parser)
         if (mode.isEmpty() && parser->GetParameters().count() > 1)
             mode = parser->GetParameters()[1];
         this->localUserMode.SetMode(mode);
-    } else if (entity.startsWith(this->channelPrefix))
+    } else if (this->IsChannel(entity))
     {
         // Someone changed a channel mode
         // Get a channel first
@@ -1656,7 +1675,7 @@ void Network::processJoin(Parser *parser, bool self_command)
     QString channel_name = parser->GetText();
     if (parser->GetParameters().count() > 0)
         channel_name = parser->GetParameters()[0];
-    if (!channel_name.startsWith(this->channelPrefix))
+    if (!this->IsChannel(channel_name))
     {
         emit this->Event_Broken(parser, "Malformed JOIN");
         return;
@@ -1955,7 +1974,8 @@ void Network::initialize()
     this->scheduling = true;
     this->pingRate = 20000;
     this->defaultQuit = "GrumpyChat libirc: https://github.com/grumpy-irc/libirc";
-    this->channelPrefix = '#';
+    // Default from RFC 1459, for servers that don't send CHANTYPES
+    this->channelPrefixes << '#' << '&';
     this->port = 0;
     this->usingSSL = false;
     this->autoRejoin = false;
