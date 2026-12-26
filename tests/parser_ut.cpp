@@ -31,6 +31,7 @@ class ParserTest : public QObject
         void testCaseChannelTypes();
         void testCaseUnknownUserModes();
         void testCaseNickConfirmedByServer();
+        void testCaseChannelMaskLists();
 };
 
 void ParserTest::testCasePrivmsg()
@@ -508,6 +509,45 @@ void ParserTest::testCaseNickConfirmedByServer()
     QCOMPARE(no_nick.GetNick(), QString("averylongnick"));
     no_nick.Receive(":srv 001");
     QCOMPARE(no_nick.GetNick(), QString("averylongnick"));
+}
+
+void ParserTest::testCaseChannelMaskLists()
+{
+    libirc::ServerAddress address("irc.example.net", false, 6667, "me");
+    OfflineNetwork network(address);
+    QStringList events;
+    QObject::connect(&network, &libircclient::Network::Event_CPMInserted, [&](libircclient::Parser*, libircclient::ChannelPMode mode, libircclient::Channel *channel) {
+        events << QString(QChar(mode.Get())) + " " + channel->GetName() + " " + mode.Parameter + " " + mode.SetBy.GetNick() + " " +
+                  (mode.SetOn.isValid() ? QString::number(mode.SetOn.toMSecsSinceEpoch() / 1000) : QString("-"));
+    });
+    QObject::connect(&network, &libircclient::Network::Event_PMode, [&](libircclient::Parser*, char mode) { events << QString("item ") + QChar(mode); });
+    QObject::connect(&network, &libircclient::Network::Event_EndOfBans, [&](libircclient::Parser*) { events << "end b"; });
+    QObject::connect(&network, &libircclient::Network::Event_EndOfExcepts, [&](libircclient::Parser*) { events << "end e"; });
+    QObject::connect(&network, &libircclient::Network::Event_EndOfInvites, [&](libircclient::Parser*) { events << "end I"; });
+    QObject::connect(&network, &libircclient::Network::Event_Unknown, [&](libircclient::Parser *parser) { events << "unknown " + parser->GetRaw(); });
+    QObject::connect(&network, &libircclient::Network::Event_Broken, [&](libircclient::Parser*, QString reason) { events << "broken " + reason; });
+
+    network.Receive(":me!u@h JOIN #grumpy");
+    events.clear();
+    network.Receive(":srv 367 me #grumpy *!*@ban op!u@h 1448444377");
+    network.Receive(":srv 368 me #grumpy :End of Channel Ban List");
+    network.Receive(":srv 348 me #grumpy *!*@except op!u@h 1448444378");
+    network.Receive(":srv 349 me #grumpy :End of Channel Exception List");
+    network.Receive(":srv 346 me #grumpy *!*@invite op!u@h 1448444379");
+    network.Receive(":srv 347 me #grumpy :End of Channel Invite List");
+    QCOMPARE(events, QStringList() << "b #grumpy *!*@ban op 1448444377" << "item b" << "end b"
+                                   << "e #grumpy *!*@except op 1448444378" << "item e" << "end e"
+                                   << "I #grumpy *!*@invite op 1448444379" << "item I" << "end I");
+    // Invites are not mixed with others
+    QCOMPARE(network.GetChannel("#grumpy")->GetBans().count(), 1);
+    QCOMPARE(network.GetChannel("#grumpy")->GetExceptions().count(), 1);
+
+    // Some servers send only the mask
+    events.clear();
+    network.Receive(":srv 346 me #grumpy *!*@short");
+    network.Receive(":srv 367 me #grumpy *!*@short op");
+    network.Receive(":srv 346 me #grumpy");
+    QCOMPARE(events, QStringList() << "I #grumpy *!*@short  -" << "item I" << "b #grumpy *!*@short op -" << "item b" << "broken Invalid PMODE");
 }
 
 QTEST_APPLESS_MAIN(ParserTest)

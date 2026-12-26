@@ -80,6 +80,8 @@
 #define IRC_NUMERIC_TOPICINFO          332
 #define IRC_NUMERIC_TOPICWHOTIME       333
 #define IRC_NUMERIC_BADCHANPASS        339
+#define IRC_NUMERIC_INVITELIST         346 // List of invite masks (mode +I)
+#define IRC_NUMERIC_ENDOFINVITELIST    347
 #define IRC_NUMERIC_EXCEPTION          348
 #define IRC_NUMERIC_ENDOFEX            349
 #define IRC_NUMERIC_WHOREPLY           352

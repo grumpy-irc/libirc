@@ -1159,8 +1159,17 @@ void Network::processIncomingRawData(QByteArray data)
             emit this->Event_Welcome(&parser);
             this->loggedIn = true;
             break;
+        case IRC_NUMERIC_INVITELIST:
+            this->processPMode(&parser, 'I');
+            break;
+        case IRC_NUMERIC_ENDOFINVITELIST:
+            emit this->Event_EndOfInvites(&parser);
+            break;
         case IRC_NUMERIC_EXCEPTION:
             this->processPMode(&parser, 'e');
+            break;
+        case IRC_NUMERIC_ENDOFEX:
+            emit this->Event_EndOfExcepts(&parser);
             break;
         case IRC_NUMERIC_BAN:
             this->processPMode(&parser, 'b');
@@ -1506,9 +1515,10 @@ void Network::processPMode(Parser *parser, char mode)
 {
     // :hub.tm-irc.org 367 petan|work1 #test test!*@* petan|work1 1448444377
     //                                Channel  ban        SetBy      Time
+    // SetBy and Time are optional, they are not part of RFC and some servers don't send them
 
     QList<QString> parameters = parser->GetParameters();
-    if (parameters.count() < 5)
+    if (parameters.count() < 3)
     {
         emit this->Event_Broken(parser, "Invalid PMODE");
         return;
@@ -1521,9 +1531,11 @@ void Network::processPMode(Parser *parser, char mode)
     }
     QString string = QString(QChar(mode));
     ChannelPMode temp(string);
-    temp.SetBy = User(parameters[3]);
     temp.Parameter = parameters[2];
-    temp.SetOn = QDateTime::fromTime_t(parameters[4].toUInt());
+    if (parameters.count() > 3)
+        temp.SetBy = User(parameters[3]);
+    if (parameters.count() > 4)
+        temp.SetOn = QDateTime::fromTime_t(parameters[4].toUInt());
     if (channel->SetPMode(temp))
         emit this->Event_CPMInserted(parser, temp, channel);
     emit this->Event_PMode(parser, mode);
