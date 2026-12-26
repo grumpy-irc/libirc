@@ -421,9 +421,9 @@ namespace libircclient
             //! https://tools.ietf.org/html/draft-hardy-irc-isupport-00#section-4.18
             QList<char> STATUSMSG_Modes;
             QString originalNick;
-            //! Nick that was used before it was replaced because of a conflict during login
+            //! Nick that was used before it was replaced during login, because of a conflict or by server
             QString nickBeforeConflict;
-            //! Nick that was picked automatically because of a conflict during login
+            //! Nick that we got during login instead of the one that was requested
             QString nickAfterConflict;
             UMode localUserMode;
             QString alternateNick;

@@ -30,6 +30,7 @@ class ParserTest : public QObject
         void testCaseNetworkSerialization();
         void testCaseChannelTypes();
         void testCaseUnknownUserModes();
+        void testCaseNickConfirmedByServer();
 };
 
 void ParserTest::testCasePrivmsg()
@@ -485,6 +486,28 @@ void ParserTest::testCaseUnknownUserModes()
     libircclient::User *bob = network.GetChannel("#grumpy")->GetUser("bob");
     QCOMPARE(bob->CUModes, QList<char>() << 'h' << 'v');
     QCOMPARE(bob->ChannelPrefixes, QList<char>() << '%' << '+');
+}
+
+void ParserTest::testCaseNickConfirmedByServer()
+{
+    libirc::ServerAddress address("irc.example.net", false, 6667, "averylongnick");
+
+    // Server truncated the nick
+    OfflineNetwork network(address);
+    network.Receive(":srv 001 averylong :Welcome");
+    QCOMPARE(network.GetNick(), QString("averylong"));
+    network.Receive(":averylong!u@h JOIN #grumpy");
+    QVERIFY(network.GetChannel("#grumpy") != nullptr);
+    // This is someone else
+    network.Receive(":averylongnick!u@h JOIN #other");
+    QVERIFY(network.GetChannel("#other") == nullptr);
+
+    // Reply without a nick is ignored
+    OfflineNetwork no_nick(address);
+    no_nick.Receive(":srv 001 :Welcome");
+    QCOMPARE(no_nick.GetNick(), QString("averylongnick"));
+    no_nick.Receive(":srv 001");
+    QCOMPARE(no_nick.GetNick(), QString("averylongnick"));
 }
 
 QTEST_APPLESS_MAIN(ParserTest)

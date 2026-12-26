@@ -1147,6 +1147,15 @@ void Network::processIncomingRawData(QByteArray data)
             this->processMTime(&parser);
             break;
         case IRC_NUMERIC_WELCOME:
+            // Server may have truncated or changed the nick we asked for, first parameter is the nick we really have
+            if (parser.GetParameters().count() > 0 && parser.GetParameters()[0] != this->GetNick())
+            {
+                // Remember the nick we wanted, so that it's requested again on next connection
+                if (this->nickBeforeConflict.isEmpty())
+                    this->nickBeforeConflict = this->GetNick();
+                this->localUser.SetNick(parser.GetParameters()[0]);
+                this->nickAfterConflict = this->GetNick();
+            }
             emit this->Event_Welcome(&parser);
             this->loggedIn = true;
             break;
