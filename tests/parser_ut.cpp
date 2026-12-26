@@ -29,6 +29,7 @@ class ParserTest : public QObject
         void testCaseNamesKeepUserDetails();
         void testCaseNetworkSerialization();
         void testCaseChannelTypes();
+        void testCaseUnknownUserModes();
 };
 
 void ParserTest::testCasePrivmsg()
@@ -462,6 +463,28 @@ void ParserTest::testCaseChannelTypes()
     // Networks without channels
     network.Receive(":srv 005 me CHANTYPES= :are supported by this server");
     QVERIFY(!network.IsChannel("#grumpy"));
+}
+
+void ParserTest::testCaseUnknownUserModes()
+{
+    libirc::ServerAddress address("irc.example.net", false, 6667, "me");
+    OfflineNetwork network(address);
+
+    // Duplicates and modes that are not in PREFIX are removed
+    network.Receive(":srv 005 me PREFIX=(ohv)@%+ :are supported by this server");
+    QCOMPARE(network.ModeHelper_GetSortedCUModes(QList<char>() << 'v' << 'x' << 'o' << 'v'), QList<char>() << 'o' << 'v');
+    QCOMPARE(network.ModeHelper_GetSortedChannelPrefixes(QList<char>() << '+' << '!' << '@' << '+'), QList<char>() << '@' << '+');
+    QVERIFY(network.ModeHelper_GetSortedCUModes(QList<char>() << 'x').isEmpty());
+
+    // Server changed the list of modes while bob had one that is not there anymore
+    network.Receive(":me!u@h JOIN #grumpy");
+    network.Receive(":srv 353 me = #grumpy :me @bob");
+    network.Receive(":srv 005 me PREFIX=(hv)%+ :are supported by this server");
+    network.Receive(":srv MODE #grumpy +h bob");
+    network.Receive(":srv MODE #grumpy +v bob");
+    libircclient::User *bob = network.GetChannel("#grumpy")->GetUser("bob");
+    QCOMPARE(bob->CUModes, QList<char>() << 'h' << 'v');
+    QCOMPARE(bob->ChannelPrefixes, QList<char>() << '%' << '+');
 }
 
 QTEST_APPLESS_MAIN(ParserTest)

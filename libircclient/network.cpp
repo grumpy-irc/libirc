@@ -630,7 +630,7 @@ UMode Network::GetLocalUserMode()
 }
 
 //! This function performs a sort of a list of random chars using a mask list, that contains these chars that are sorted
-//! it removes duplicates
+//! it removes duplicates and chars that are not in the mask
 static QList<char> SortingHelper(QList<char> mask, QList<char> list)
 {
     // Hash sort, memory expensive but pretty fast
@@ -638,7 +638,8 @@ static QList<char> SortingHelper(QList<char> mask, QList<char> list)
     foreach (char mode, list)
     {
         int index = mask.indexOf(mode);
-        if (hash.contains(index))
+        // User can have a mode that is not known anymore, if server changed the list of modes meanwhile
+        if (index < 0 || hash.contains(index))
             continue;
         hash.insert(index, mode);
     }
