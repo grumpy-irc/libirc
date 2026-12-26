@@ -674,6 +674,7 @@ void Network::LoadHash(const QHash<QString, QVariant> &hash)
     UNSERIALIZE_STRING(awayMessage);
     UNSERIALIZE_STRING(hostname);
     UNSERIALIZE_UINT(port);
+    UNSERIALIZE_BOOL(usingSSL);
     UNSERIALIZE_INT(pingTimeout);
     UNSERIALIZE_INT(pingRate);
     UNSERIALIZE_STRING(defaultQuit);
@@ -719,6 +720,7 @@ QHash<QString, QVariant> Network::ToHash()
     SERIALIZE(awayMessage);
     SERIALIZE(hostname);
     SERIALIZE(port);
+    SERIALIZE(usingSSL);
     SERIALIZE(pingTimeout);
     SERIALIZE(pingRate);
     SERIALIZE(defaultQuit);
@@ -1954,7 +1956,10 @@ void Network::initialize()
     this->pingRate = 20000;
     this->defaultQuit = "GrumpyChat libirc: https://github.com/grumpy-irc/libirc";
     this->channelPrefix = '#';
+    this->port = 0;
+    this->usingSSL = false;
     this->autoRejoin = false;
+    this->autoIdentify = false;
     this->identifyString = "PRIVMSG NickServ :identify $nickname $password";
     this->alternateNickNumber = 0;
     this->server = new Server();

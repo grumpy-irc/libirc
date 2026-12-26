@@ -1,6 +1,8 @@
 #include <QtTest>
 #include <QFile>
 #include <QSet>
+#include <cstring>
+#include <new>
 #include "../libircclient/channel.h"
 #include "../libircclient/network.h"
 #include "../libircclient/parser.h"
@@ -25,6 +27,7 @@ class ParserTest : public QObject
         void testCaseModeParameters();
         void testCaseEncoding();
         void testCaseNamesKeepUserDetails();
+        void testCaseNetworkSerialization();
 };
 
 void ParserTest::testCasePrivmsg()
@@ -401,6 +404,28 @@ void ParserTest::testCaseNamesKeepUserDetails()
     QCOMPARE(alice->GetHighestCUMode(), 'v');
     QCOMPARE(channel->GetUser("bob")->GetPrefixedNick(), QString("@bob"));
     QVERIFY(channel->GetUser("carol") != nullptr);
+}
+
+void ParserTest::testCaseNetworkSerialization()
+{
+    // Use a memory full of garbage, so that members without initial value can be found
+    void *memory = ::operator new(sizeof(libircclient::Network));
+    memset(memory, 0xff, sizeof(libircclient::Network));
+    libircclient::Network *empty = new (memory) libircclient::Network(QHash<QString, QVariant>());
+    QCOMPARE(empty->IsSSL(), false);
+    QCOMPARE(empty->GetPort(), 0u);
+    QCOMPARE(empty->ToHash()["autoIdentify"].toBool(), false);
+    empty->~Network();
+    ::operator delete(memory);
+
+    foreach (bool ssl, QList<bool>() << true << false)
+    {
+        libirc::ServerAddress address("irc.example.net", ssl, 6697, "nick");
+        libircclient::Network original(address, "test");
+        libircclient::Network loaded(original.ToHash());
+        QCOMPARE(loaded.IsSSL(), ssl);
+        QCOMPARE(loaded.GetPort(), 6697u);
+    }
 }
 
 QTEST_APPLESS_MAIN(ParserTest)
